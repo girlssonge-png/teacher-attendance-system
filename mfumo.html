@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teacher Attendance System</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f6f9;margin:0;padding:0;}
+.container{max-width:700px;margin:20px auto;background:white;padding:20px;border-radius:10px;box-shadow:0 0 10px rgba(0,0,0,0.1);}
+h2{text-align:center;color:#2c3e50;}
+input, select{width:100%;padding:8px;margin:5px 0;}
+button{width:100%;padding:10px;margin:5px 0;border:none;background:#3498db;color:white;border-radius:5px;cursor:pointer;}
+button:hover{background:#2980b9;}
+ul{text-align:left;}
+.message{font-weight:bold;color:green;}
+.error{color:red;font-weight:bold;}
+.summary, .adminBox{background:#f1f1f1;padding:10px;border-radius:5px;margin-top:10px; max-height:300px; overflow:auto;}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Teacher Attendance System</h2>
+
+<label>Jina la Mwalimu</label>
+<input type="text" id="name">
+
+<label>Tarehe</label>
+<input type="date" id="date">
+
+<hr>
+
+<h3>Check In</h3>
+<label>Muda (hiari)</label>
+<input type="time" id="checkinInput">
+<button onclick="checkIn()">Check In</button>
+<p id="checkinTime" class="message"></p>
+<p id="checkinError" class="error"></p>
+
+<hr>
+
+<h3>Rekodi Kipindi</h3>
+<select id="class">
+<option value="">Chagua Darasa</option>
+<option>Form 1</option>
+<option>Form 2</option>
+<option>Form 3</option>
+<option>Form 4</option>
+</select>
+<input type="text" id="subject" placeholder="Somo">
+<button onclick="addLesson()">Ongeza Kipindi</button>
+<ul id="lessonList"></ul>
+
+<hr>
+
+<h3>Check Out</h3>
+<label>Muda (hiari)</label>
+<input type="time" id="checkoutInput">
+<button onclick="checkOut()">Check Out</button>
+<p id="checkoutTime" class="message"></p>
+<p id="checkoutError" class="error"></p>
+
+<hr>
+<button onclick="saveRecord()">Hifadhi & Save Historia</button>
+<button onclick="showSummary()">Onyesha Jumla ya Muda</button>
+<button onclick="printPage()">Chapisha / Export</button>
+<button onclick="clearAllData()" style="background:red;">Futa Historia Yote</button>
+
+<div id="summary" class="summary"></div>
+
+<hr>
+<h2>Admin View - Walimu Wote</h2>
+<div class="adminBox" id="adminView"></div>
+
+</div>
+
+<script>
+// ======== Variables ========
+let lessons = [];
+let checkInTimeValue = "";
+let checkOutTimeValue = "";
+
+// ======== Load Admin View from localStorage ========
+window.onload = function(){
+    document.getElementById("date").valueAsDate = new Date();
+
+    // load admin history
+    renderAdmin();
+}
+
+// ======== Functions ========
+function checkIn(){
+    let time = document.getElementById("checkinInput").value;
+    if(time===""){
+        time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    }
+    if(time < "07:00"){
+        document.getElementById("checkinError").innerHTML="Hairuhusiwi kuingia kabla ya saa 7:00";
+        return;
+    }
+    document.getElementById("checkinError").innerHTML="";
+    checkInTimeValue = time;
+    document.getElementById("checkinTime").innerHTML="Muda wa kuingia: " + time;
+}
+
+function addLesson(){
+    let subject = document.getElementById("subject").value;
+    let cls = document.getElementById("class").value;
+    if(subject==="" || cls==="") return alert("Jaza somo na darasa");
+    let time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    let lessonStr = cls + " - " + subject + " - " + time;
+    lessons.push(lessonStr);
+    let li = document.createElement("li");
+    li.innerHTML = lessonStr;
+    document.getElementById("lessonList").appendChild(li);
+    document.getElementById("subject").value="";
+}
+
+function checkOut(){
+    if(checkInTimeValue===""){
+        document.getElementById("checkoutError").innerHTML="Lazima ufanye Check In kwanza";
+        return;
+    }
+    let time = document.getElementById("checkoutInput").value;
+    if(time===""){
+        time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    }
+    if(time <= checkInTimeValue){
+        document.getElementById("checkoutError").innerHTML="Check Out haiwezi kuwa kabla ya Check In";
+        return;
+    }
+    document.getElementById("checkoutError").innerHTML="";
+    checkOutTimeValue = time;
+    document.getElementById("checkoutTime").innerHTML="Muda wa kutoka: " + time;
+}
+
+function showSummary(){
+    if(!checkInTimeValue || !checkOutTimeValue){
+        alert("Tafadhali hakikisha ume-check in na check out");
+        return;
+    }
+    let startParts = checkInTimeValue.split(":");
+    let endParts = checkOutTimeValue.split(":");
+    let start = new Date(); start.setHours(startParts[0], startParts[1],0);
+    let end = new Date(); end.setHours(endParts[0], endParts[1],0);
+    let diffMs = end - start;
+    let diffH = Math.floor(diffMs/3600000);
+    let diffM = Math.floor((diffMs%3600000)/60000);
+    document.getElementById("summary").innerHTML="Jumla ya muda wa kufundisha: " + diffH + "h " + diffM + "m";
+}
+
+// ======== Save record to localStorage ========
+function saveRecord(){
+    let name = document.getElementById("name").value;
+    let date = document.getElementById("date").value;
+    if(!name) return alert("Jaza jina la mwalimu");
+    if(!checkInTimeValue || !checkOutTimeValue) return alert("Tafadhali hakikisha ume-check in na check out");
+
+    let record = {
+        name: name,
+        date: date,
+        checkIn: checkInTimeValue,
+        checkOut: checkOutTimeValue,
+        lessons: [...lessons]
+    };
+
+    let allRecords = JSON.parse(localStorage.getItem("allRecords") || "[]");
+    allRecords.push(record);
+    localStorage.setItem("allRecords", JSON.stringify(allRecords));
+    alert("Record imesavewa!");
+    lessons=[];
+    checkInTimeValue=""; checkOutTimeValue="";
+    document.getElementById("checkinTime").innerHTML="";
+    document.getElementById("checkoutTime").innerHTML="";
+    document.getElementById("lessonList").innerHTML="";
+    renderAdmin();
+}
+
+// ======== Render Admin View ========
+function renderAdmin(){
+    let allRecords = JSON.parse(localStorage.getItem("allRecords") || "[]");
+    let adminDiv = document.getElementById("adminView");
+    adminDiv.innerHTML="";
+    allRecords.forEach(r=>{
+        let div = document.createElement("div");
+        div.style.borderBottom="1px solid #ccc"; div.style.marginBottom="5px"; div.style.padding="5px";
+        div.innerHTML="<strong>"+r.name+"</strong> - "+r.date+"<br>Check In: "+r.checkIn+"<br>Check Out: "+r.checkOut+"<br>Lessons: "+r.lessons.join(", ");
+        adminDiv.appendChild(div);
+    });
+}
+
+function printPage(){
+    window.print();
+}
+
+function clearAllData(){
+    if(confirm("Unataka kufuta historia yote?")){
+        localStorage.clear();
+        location.reload();
+    }
+}
+</script>
+</body>
+</html>
